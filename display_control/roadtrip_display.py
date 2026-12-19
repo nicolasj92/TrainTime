@@ -139,7 +139,7 @@ class RoadTrip:
             n = 2 + int(clouds * 3) * w // 32
             cc = dim(mix((235, 235, 240), (120, 120, 130), clouds), max(light, 0.25))
             for i in range(n):
-                x = (i * (w + 12) / n + t * 0.06) % (w + 12) - 8
+                x = (i * (w + 12) / n - t * 0.06) % (w + 12) - 8     # drift left with the scenery
                 y = 2 + (i * 5) % 7
                 dr.ellipse((x, y, x + 8, y + 3), fill=cc)
                 dr.ellipse((x + 3, y - 1, x + 7, y + 2), fill=cc)
