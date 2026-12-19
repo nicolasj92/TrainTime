@@ -5,3 +5,5 @@ __pycache__/
 .env
 display_control/pictures/*
 !display_control/pictures/.gitkeep
+.env.*
+!.env.example

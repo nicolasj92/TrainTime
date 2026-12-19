@@ -111,6 +111,12 @@ def get_current_mode():
     return mode if mode in DISPLAY_MODES else 'unknown'
 
 
+def available_modes():
+    """DISPLAY_MODES without those listed in HIDDEN_MODES (comma-separated, e.g. power)."""
+    hidden = {m.strip() for m in (env().get('HIDDEN_MODES') or '').split(',') if m.strip()}
+    return {k: v for k, v in DISPLAY_MODES.items() if k not in hidden}
+
+
 def get_service_status():
     r = subprocess.run(['systemctl', 'is-active', 'traintime.service'], capture_output=True, text=True)
     return r.stdout.strip() or 'unknown'
@@ -121,7 +127,7 @@ def restart_display():
 
 
 def switch_mode(mode):
-    if mode not in DISPLAY_MODES:
+    if mode not in available_modes():
         return False, "Invalid mode"
     try:
         update_env({'DISPLAY_MODE': mode})
@@ -178,7 +184,7 @@ def index():
                            palettes=palettes, custom=['#%02x%02x%02x' % c for c in custom],
                            colors_minutes=e.get('COLORS_MINUTES') or '3', fire_bedtime=e.get('FIRE_BEDTIME') or '',
                            fire_quality=e.get('FIRE_QUALITY') or 'auto',
-                           service_status=get_service_status(), modes=DISPLAY_MODES,
+                           service_status=get_service_status(), modes=available_modes(),
                            panel=e.get('LED_PANEL') or '64x32',
                            notice=request.args.get('msg'), notice_error=request.args.get('err'))
 
@@ -209,7 +215,7 @@ def switch(mode):
 @app.route('/api/status')
 def api_status():
     return jsonify({'current_mode': get_current_mode(), 'service_status': get_service_status(),
-                    'modes': DISPLAY_MODES, 'hotspot': bool(hotspot())})
+                    'modes': available_modes(), 'hotspot': bool(hotspot())})
 
 
 @app.route('/api/switch/<mode>', methods=['POST'])
@@ -225,14 +231,19 @@ def panel_size():
     return env().get('LED_PANEL') or '64x32'
 
 
+PICTURE_CLOCKS = {'off': 'Off', 'top': 'Time at the top', 'bottom': 'Time at the bottom'}
+
+
 @app.route('/pictures', methods=['GET', 'POST'])
 def pictures_page():
     notice = None
     if request.method == 'POST':
         seconds = max(3, min(3600, int(float(request.form.get('seconds') or 20))))
         transition = request.form.get('transition')
+        clock = request.form.get('clock')
         update_env({'PICTURE_SECONDS': str(seconds),
-                    'PICTURE_TRANSITION': transition if transition in library.TRANSITIONS else 'slide'})
+                    'PICTURE_TRANSITION': transition if transition in library.TRANSITIONS else 'slide',
+                    'PICTURE_CLOCK': clock if clock in PICTURE_CLOCKS else 'off'})
         restart_if_showing('picture')
         notice = 'Saved.'
     e = env()
@@ -242,7 +253,8 @@ def pictures_page():
                            pictures=library.load()['pictures'], showing=get_current_mode() == 'picture',
                            seconds=e.get('PICTURE_SECONDS') or '20',
                            transition=e.get('PICTURE_TRANSITION') or 'slide',
-                           transitions=library.TRANSITIONS)
+                           transitions=library.TRANSITIONS,
+                           clock=e.get('PICTURE_CLOCK') or 'off', clocks=PICTURE_CLOCKS)
 
 
 @app.route('/api/pictures', methods=['POST'])

@@ -42,6 +42,8 @@
     <div><label>Seconds per picture</label><input type="number" name="seconds" min="3" max="3600" value="{{ seconds }}"></div>
     <div><label>Transition</label>
       <select name="transition">{% for k, v in transitions.items() %}<option value="{{ k }}" {{ 'selected' if k == transition }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Clock</label>
+      <select name="clock">{% for k, v in clocks.items() %}<option value="{{ k }}" {{ 'selected' if k == clock }}>{{ v }}</option>{% endfor %}</select></div>
   </div>
   </div>
   <button class="btn" type="submit">Save</button>

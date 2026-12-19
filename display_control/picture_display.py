@@ -3,7 +3,8 @@
 Pictures mode: a slideshow of the pictures ticked on the web UI's Pictures page.
 
 PICTURE_SECONDS sets how long each picture stays, PICTURE_TRANSITION how the next one
-comes in (slide, fade or cut). See pictures.py for how the library is stored.
+comes in (slide, fade or cut), PICTURE_CLOCK whether the time is shown on top of the
+pictures (off, top or bottom). See pictures.py for how the library is stored.
 """
 
 import os
@@ -16,6 +17,9 @@ from utils import Display, panel_config, run
 SECONDS = max(1.0, float(os.getenv("PICTURE_SECONDS") or 20))
 TRANSITION = os.getenv("PICTURE_TRANSITION") or "slide"
 TRANSITION_SECONDS = 0.9
+CLOCK = os.getenv("PICTURE_CLOCK") or "off"
+CLOCK_POSITIONS = ("off", "top", "bottom")
+CLOCK_SHADE = 0.3                  # picture brightness behind the time, so it stays readable
 
 
 def panel_size():
@@ -59,10 +63,11 @@ def slide(current, nxt, t):
 class Picture:
     fps = 4                        # still pictures need few frames; transitions run at 40 fps
 
-    def __init__(self, display: Display, pictures=None, transition=TRANSITION, seconds=SECONDS):
+    def __init__(self, display: Display, pictures=None, transition=TRANSITION, seconds=SECONDS, clock=CLOCK):
         self.d = display
         self.pictures = PICTURES if pictures is None else pictures
         self.transition = transition if transition in library.TRANSITIONS else "slide"
+        self.clock = clock if clock in CLOCK_POSITIONS else "off"
         self.seconds = seconds
         self.index = 0
         self.shown = 0.0           # seconds the current picture has been on
@@ -78,10 +83,10 @@ class Picture:
             return
         current = self.pictures[self.index % len(self.pictures)]
         if len(self.pictures) == 1:
-            d.image(current.astype(np.uint8))
+            self._show(current)
             return
         if self.progress is None:
-            d.image(current.astype(np.uint8))
+            self._show(current)
             self.shown += 1 / self.fps
             if self.shown >= self.seconds:
                 if self.transition == "cut":
@@ -96,9 +101,24 @@ class Picture:
             frame = current * (1 - t) + nxt * t
         else:
             frame = slide(current, nxt, self.progress)
-        d.image(np.clip(frame + 0.5, 0, 255).astype(np.uint8))
+        self._show(frame)
         if self.progress >= 1.0:
             self._advance()
+
+    def _show(self, frame):
+        """Draw a picture frame, with the time on a darkened band if PICTURE_CLOCK is on."""
+        d = self.d
+        if self.clock == "off":
+            d.image(np.clip(frame + 0.5, 0, 255).astype(np.uint8))
+            return
+        time_str = d.time_str()
+        width = d.text_width(d.font_large, time_str)
+        x = (d.width - width + 1) // 2
+        top = 0 if self.clock == "top" else d.height - 9
+        frame = frame.copy()
+        frame[top:top + 9, max(0, x - 2):x + width + 1] *= CLOCK_SHADE
+        d.image(np.clip(frame + 0.5, 0, 255).astype(np.uint8))
+        d.text(d.font_large, x, top + 8, d.white, time_str)
 
     def _advance(self):
         self.index = (self.index + 1) % len(self.pictures)

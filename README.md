@@ -152,6 +152,7 @@ Everything goes in `display_control/.env`, which is gitignored. The template is
 | Variable | Used by | Meaning |
 |---|---|---|
 | `DISPLAY_MODE` | all | Mode to show: `christmas`, `power`, `departures`, `sky`, `picture`, `weather`, `fire`, `colors` (Modes page) |
+| `HIDDEN_MODES` | all | Modes left off the Modes page and refused by the API, comma-separated, e.g. `power` on a Pi without Home Assistant |
 | `LED_PANEL` | all modes | `64x32` (default) or `32x32` |
 | `LED_GPIO_SLOWDOWN` | all modes | Empty = auto by Pi model. Raise it if the image glitches |
 | `LED_BRIGHTNESS` | all modes | Percent (default 80). Lower it if the power supply struggles |
@@ -161,6 +162,7 @@ Everything goes in `display_control/.env`, which is gitignored. The template is
 | `FIRE_QUALITY` | Fireplace | `auto` (default: `light` on a Pi 3 or older), `smooth` (15 fps) or `light` (10 fps, fewer flames, less CPU) |
 | `COLORS_MINUTES` | Ambient Colors | Minutes per palette (default 3) |
 | `PICTURE_SECONDS` / `PICTURE_TRANSITION` | Pictures | Seconds per picture; `slide`, `fade` or `cut` |
+| `PICTURE_CLOCK` | Pictures | Time on top of the pictures: `off`, `top` or `bottom` (on a darkened band) |
 | `HA_URL` | Power Flow | e.g. `http://homeassistant.local:8123` |
 | `HA_TOKEN` | Power Flow | Home Assistant long-lived access token |
 | `HA_SOLAR_ENTITY` | Power Flow | Solar production sensor in W |
