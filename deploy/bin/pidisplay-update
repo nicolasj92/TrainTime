@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Update TrainTime to the latest GitHub release. Started by pidisplay-update.service
 # (from the web UI's System page). Runs as root. Only the software is replaced:
-# display_control/.env (settings) and display_control/pictures/ are kept.
+# display_control/.env (settings), display_control/pictures/ and display_control/local_modes/ are kept.
 #
 # Progress: /run/pidisplay/update.json (read by the web UI), log: /var/log/pidisplay-update.log
 #   sudo systemctl start pidisplay-update        # same as the button
@@ -42,7 +42,7 @@ main() {
      && "$(cat "$work/src/VERSION" 2>/dev/null)" == "${tag#v}" ]] || fail "The release archive looks wrong"
 
   status running "Installing $tag"
-  KEEP=(--exclude /.git --exclude /display_control/.env --exclude /display_control/pictures/)
+  KEEP=(--exclude /.git --exclude /display_control/.env --exclude /display_control/pictures/ --exclude /display_control/local_modes/)
   # --chown: files belong to pi from the first moment, so the web UI can keep saving settings
   SYNC=(rsync -a --delete --chown=pi:pi "${KEEP[@]}")
   "${SYNC[@]}" "$REPO_DIR/" "$REPO_DIR.previous/"          # for a rollback

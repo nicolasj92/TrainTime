@@ -73,8 +73,28 @@ DISPLAY_MODES = {
     'colors': {
         'name': 'Ambient Colors',
         'description': 'Slowly flowing colour gradients'
+    },
+    'roadtrip': {
+        'name': 'Road Trip',
+        'description': 'A retro motorcycle by the lake, with the real time of day and weather'
     }
 }
+
+# Local modes: display_control/local_modes/<id>_display.py, kept out of git and kept by updates.
+# Each file names itself in comment lines:  # name: My Mode  /  # description: What it shows
+LOCAL_MODES_DIR = HERE / 'local_modes'
+
+
+def local_modes():
+    modes = {}
+    for f in sorted(LOCAL_MODES_DIR.glob('*_display.py')):
+        mode_id = f.name[:-len('_display.py')]
+        if not re.fullmatch(r'[a-z0-9]+', mode_id) or mode_id in DISPLAY_MODES:
+            continue
+        head = f.read_text(errors='replace')[:2000]
+        meta = dict(re.findall(r'^#\s*(name|description):\s*(.+)$', head, re.M))
+        modes[mode_id] = {'name': meta.get('name', mode_id.title()), 'description': meta.get('description', 'Local mode')}
+    return modes
 
 
 # --- .env helpers ------------------------------------------------------------------
@@ -108,13 +128,13 @@ def clean(value):
 
 def get_current_mode():
     mode = env().get('DISPLAY_MODE')
-    return mode if mode in DISPLAY_MODES else 'unknown'
+    return mode if mode in DISPLAY_MODES or mode in local_modes() else 'unknown'
 
 
 def available_modes():
     """DISPLAY_MODES without those listed in HIDDEN_MODES (comma-separated, e.g. power)."""
     hidden = {m.strip() for m in (env().get('HIDDEN_MODES') or '').split(',') if m.strip()}
-    return {k: v for k, v in DISPLAY_MODES.items() if k not in hidden}
+    return {k: v for k, v in {**DISPLAY_MODES, **local_modes()}.items() if k not in hidden}
 
 
 def get_service_status():
@@ -132,7 +152,7 @@ def switch_mode(mode):
     try:
         update_env({'DISPLAY_MODE': mode})
         restart_display()
-        return True, f"Switched to {DISPLAY_MODES[mode]['name']} mode"
+        return True, f"Switched to {available_modes()[mode]['name']} mode"
     except Exception as e:
         return False, f"Error switching mode: {e}"
 
@@ -297,8 +317,12 @@ def api_picture(pid):
 @app.route('/preview/<name>')
 def preview(name):
     """Simulator previews of the modes, shown on the Modes page."""
+    if not re.fullmatch(r'[a-z0-9]+_\d+x\d+\.png', name):
+        abort(404)
     path = HERE / 'previews' / name
-    if not re.fullmatch(r'[a-z]+_\d+x\d+\.png', name) or not path.is_file():
+    if not path.is_file():
+        path = LOCAL_MODES_DIR / name        # local modes keep their preview next to them
+    if not path.is_file():
         abort(404)
     return send_file(path, max_age=86400)
 

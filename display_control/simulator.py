@@ -217,6 +217,12 @@ def render(mode, size, out_dir, frames_for_gif=0):
             orig()
         m.frame = step
         warmup = 20
+    elif mode == "roadtrip":
+        from roadtrip_display import RoadTrip
+        from sky_display import FAIR
+        golden = datetime(2026, 6, 21, 21, 5).astimezone()    # golden hour in June
+        m = RoadTrip(d, weather=types.SimpleNamespace(now=dict(FAIR, clouds=0.2)), now=lambda: golden)
+        warmup = 40
     elif mode == "wifi":
         m = utils.WifiSetupScreen(d, "pidisplay-setup", "k3x9m2qa", "10.42.0.1")
         m.fps = 15
@@ -240,16 +246,16 @@ def render(mode, size, out_dir, frames_for_gif=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--size", choices=[*PANEL_PRESETS, "all"], default="all")
-    parser.add_argument("--mode", choices=["christmas", "power", "departures", "sky", "weather", "fire", "colors", "wifi", "all"], default="all")
+    parser.add_argument("--mode", choices=["christmas", "power", "departures", "sky", "weather", "fire", "colors", "roadtrip", "wifi", "all"], default="all")
     parser.add_argument("--gif", action="store_true", help="also write animated GIFs (christmas, sky time-lapse)")
     args = parser.parse_args()
     out_dir = HERE / "previews"
     out_dir.mkdir(exist_ok=True)
     sizes = list(PANEL_PRESETS) if args.size == "all" else [args.size]
-    modes = ["christmas", "power", "departures", "sky", "weather", "fire", "colors", "wifi"] if args.mode == "all" else [args.mode]
+    modes = ["christmas", "power", "departures", "sky", "weather", "fire", "colors", "roadtrip", "wifi"] if args.mode == "all" else [args.mode]
     for size in sizes:
         for mode in modes:
-            render(mode, size, out_dir, frames_for_gif=80 if (args.gif and mode in ("christmas", "sky", "power", "fire", "colors")) else 0)
+            render(mode, size, out_dir, frames_for_gif=80 if (args.gif and mode in ("christmas", "sky", "power", "fire", "colors", "roadtrip")) else 0)
 
 
 if __name__ == "__main__":

@@ -27,6 +27,7 @@ modes, and you switch between them from a small web page on the Pi.
 | Fireplace | `fire_display.py` | A calm full-screen fire: flame tongues that sway slowly over glowing logs, with the odd spark. Optional bedtime (burns down to embers) and a light quality for the Pi 3 |
 | Ambient Colors | `colors_display.py` | Soft colour gradients flowing slowly across the panel; the palette (aurora, sunset, ocean, lavender, forest) changes every few minutes |
 | Departures | `departures_display.py` | Next buses/trams/trains from an RMV stop (default: Darmstadt Luisenplatz towards Hbf and Lichtwiese), real-time minutes; yellow = late, red X = cancelled |
+| Road Trip | `roadtrip_display.py` | A retro café racer riding along a lake below the mountains, with slow parallax scenery. The sky follows the real sun (dawn, day, golden hour, dusk) but never gets darker than dawn; at night stars, moon and the headlight come on. Live weather like Sky Clock: clouds, rain on a wet road, snow. The bike stays bright |
 
 One mode runs at a time, as the systemd service `traintime.service`. It runs `main.py`, which starts
 `<DISPLAY_MODE>_display.py` from `.env`.
@@ -151,7 +152,7 @@ Everything goes in `display_control/.env`, which is gitignored. The template is
 
 | Variable | Used by | Meaning |
 |---|---|---|
-| `DISPLAY_MODE` | all | Mode to show: `christmas`, `power`, `departures`, `sky`, `picture`, `weather`, `fire`, `colors` (Modes page) |
+| `DISPLAY_MODE` | all | Mode to show: `christmas`, `power`, `departures`, `sky`, `picture`, `weather`, `fire`, `colors`, `roadtrip`, or a local mode (Modes page) |
 | `HIDDEN_MODES` | all | Modes left off the Modes page and refused by the API, comma-separated, e.g. `power` on a Pi without Home Assistant |
 | `LED_PANEL` | all modes | `64x32` (default) or `32x32` |
 | `LED_GPIO_SLOWDOWN` | all modes | Empty = auto by Pi model. Raise it if the image glitches |
@@ -264,5 +265,9 @@ A mode is a class with `fps`, `__init__(self, display)` and `frame(self)`. It dr
 `display.width`/`height`, `display.set_pixel`, `display.text` and `display.clock`, and the file ends with
 `run(MyMode)`. Name the file `<mode>_display.py`, then add `<mode>` to `DISPLAY_MODES` in `web_control.py`
 and to `simulator.py`.
+
+A mode that should stay on one Pi only (not in git) goes into `display_control/local_modes/` as
+`<id>_display.py`, named by `# name:` / `# description:` comment lines at the top. It shows up on the
+Modes page, and software updates keep that folder. See `display_control/local_modes/README.md`.
 
 The earlier Django train-departure display is kept at the git tag `legacy-django`.
