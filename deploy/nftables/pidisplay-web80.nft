@@ -1,0 +1,15 @@
+#!/usr/sbin/nft -f
+# Let the web UI (port 5000, runs as user pi) also answer on port 80,
+# so http://<hostname>.local works without :5000.
+table ip pidisplay_web80
+delete table ip pidisplay_web80
+table ip pidisplay_web80 {
+    chain pre {
+        type nat hook prerouting priority -100;
+        tcp dport 80 redirect to :5000
+    }
+    chain out {
+        type nat hook output priority -100;
+        ip daddr 127.0.0.0/8 tcp dport 80 redirect to :5000
+    }
+}

@@ -34,7 +34,7 @@ One mode runs at a time, as the systemd service `traintime.service`. It runs `ma
 
 ## Web UI
 
-Open **http://pidisplay.local:5000** (or the Pi's IP):
+Open **http://pidisplay.local** (or the Pi's IP; port 5000 works too):
 
 - **Modes**: switch what the panel shows
 - **Pictures**: upload photos, crop them with a live preview of the panel, pick and order them, set the interval and transition
@@ -129,7 +129,7 @@ minutes longer.
    LED_PANEL=32x32 ~/workspace/TrainTime/deploy/install.sh
    sudo reboot                                          # needed once, for the audio and CPU settings
    ```
-5. Open `http://<hostname>.local:5000` for keys and stations (or edit `display_control/.env`).
+5. Open `http://<hostname>.local` for keys and stations (or edit `display_control/.env`).
 
 `deploy/install.sh` is safe to re-run. It:
 
@@ -243,7 +243,7 @@ display_control/
   sky_display.py         Sky Clock mode (sun/moon maths ported from suncalc.js, weather from Open-Meteo)
   main.py                entry point of traintime.service: starts the mode set by DISPLAY_MODE
   utils.py               panel presets, Display (size-aware drawing), icons, shared run loop
-  web_control.py         web UI on :5000: modes, pictures, departures, Wi-Fi, system/updates (+ templates/)
+  web_control.py         web UI on :5000 (port 80 redirects there): modes, pictures, departures, Wi-Fi, system/updates (+ templates/)
   simulator.py           renders previews with fake_rgbmatrix.py on a normal computer
   previews/              output of simulator.py
   fonts/                 BDF fonts (X.Org, see fonts/AUTHORS), installed to /usr/share/fonts/bdf

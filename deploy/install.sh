@@ -112,17 +112,21 @@ fi
 # Everything in the repo belongs to pi (the display runs as root and may have left caches)
 sudo chown -R pi:pi "$REPO_DIR"
 
+echo "==> web UI on port 80 too (redirects to 5000)"
+sudo install -d /etc/pidisplay
+sudo install -m 0644 "$DEPLOY/nftables/pidisplay-web80.nft" /etc/pidisplay/web80.nft
+
 echo "==> systemd services"
-for s in traintime display-control-web wifi-fallback pidisplay-update; do
+for s in traintime display-control-web wifi-fallback pidisplay-update pidisplay-web80; do
   sudo install -m 0644 "$DEPLOY/systemd/$s.service" /etc/systemd/system/$s.service
 done
 sudo systemctl daemon-reload
-sudo systemctl enable traintime.service display-control-web.service wifi-fallback.service
+sudo systemctl enable traintime.service display-control-web.service wifi-fallback.service pidisplay-web80.service
 # (Re)start so new code and settings are used
-sudo systemctl restart traintime.service display-control-web.service wifi-fallback.service
+sudo systemctl restart traintime.service display-control-web.service wifi-fallback.service pidisplay-web80.service
 
 echo
-echo "Done ($(cat "$REPO_DIR/VERSION")). Web control: http://$(hostname -I | awk '{print $1}'):5000"
+echo "Done ($(cat "$REPO_DIR/VERSION")). Web control: http://$(hostname).local (or http://$(hostname -I | awk '{print $1}'))"
 if [[ "${REBOOT:-0}" == 1 ]]; then
   echo "Reboot required (boot settings changed): sudo reboot"
   sudo install -d /run/pidisplay && sudo touch /run/pidisplay/reboot-required

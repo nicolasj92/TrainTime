@@ -1,0 +1,13 @@
+[Unit]
+Description=TrainTime: serve the web UI on port 80 too (redirect 80 -> 5000)
+After=network-pre.target
+Before=display-control-web.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/pidisplay/web80.nft
+ExecStop=/usr/sbin/nft delete table ip pidisplay_web80
+
+[Install]
+WantedBy=multi-user.target
