@@ -10,3 +10,4 @@ python3-flask
 python3-dotenv
 dnsmasq-base
 nftables
+hostapd

@@ -3,7 +3,7 @@
 Wi-Fi fallback daemon (runs as root via wifi-fallback.service).
 
 If the Pi has no Wi-Fi or Ethernet connection for WIFI_FALLBACK_MINUTES, it starts the
-access point "<hostname>-setup" (NetworkManager shared mode, Pi at 10.42.0.1). Phones that join
+access point "<hostname>-setup" (Pi at 10.42.0.1). Phones that join
 are sent to the setup page of the web UI (DNS answers everything with 10.42.0.1, and port 80
 is redirected to 5000).
 
@@ -11,8 +11,11 @@ While the hotspot is up it tries the known networks again:
   - right away, when the web UI adds a network (it touches /run/pidisplay/retry)
   - every WIFI_RETRY_MINUTES, if no phone is connected to the hotspot
 
-It only creates/changes its own "pidisplay-setup" connection; other Wi-Fi profiles are never
-modified here (the web UI adds new ones via deploy/bin/pidisplay-wifi).
+The access point runs on hostapd + dnsmasq while NetworkManager leaves wlan0 alone. NetworkManager's
+own hotspot mode offers WPA-PSK-SHA256 in the handshake although the Pi 3's chip doesn't advertise
+it, and iPhones then reject the connection as "incorrect password". Without hostapd it falls back
+to a NetworkManager "pidisplay-setup" connection. Other Wi-Fi profiles are never modified here
+(the web UI adds new ones via deploy/bin/pidisplay-wifi).
 
 State for the display and web UI goes to /run/pidisplay/hotspot.json (exists = hotspot up).
 
@@ -21,8 +24,10 @@ State for the display and web UI goes to /run/pidisplay/hotspot.json (exists = h
 """
 
 import json
+import shutil
 import socket
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -58,6 +63,10 @@ PASSWORD = ENV.get("WIFI_SETUP_PASSWORD") or ""
 FALLBACK_MINUTES = float(ENV.get("WIFI_FALLBACK_MINUTES") or 3)
 RETRY_MINUTES = float(ENV.get("WIFI_RETRY_MINUTES") or 10)
 RECONNECT_WAIT = 60  # seconds to wait for a known network after the hotspot goes down
+HOSTAPD = shutil.which("hostapd") or ("/usr/sbin/hostapd" if os.path.exists("/usr/sbin/hostapd") else None)
+DNSMASQ = shutil.which("dnsmasq") or "/usr/sbin/dnsmasq"
+HOSTAPD_CONF = RUN_DIR / "hostapd.conf"
+PROCS = {}  # hostapd / dnsmasq while the hostapd hotspot is up
 
 
 def log(msg):
@@ -87,6 +96,8 @@ def online():
 
 
 def hotspot_up():
+    if PROCS:
+        return True
     out = nmcli("-t", "-f", "NAME", "connection", "show", "--active").stdout
     return HOTSPOT_CON in out.splitlines()
 
@@ -145,11 +156,71 @@ def portal(enable):
         sh("nft", "-f", "-", input=rules, check=True)
 
 
+def start_hostapd():
+    """Access point with plain WPA2-PSK/CCMP; NetworkManager lets go of wlan0 meanwhile."""
+    nmcli("device", "set", IFACE, "managed", "no", check=True)
+    time.sleep(2)
+    sh("ip", "addr", "flush", "dev", IFACE)
+    sh("ip", "link", "set", IFACE, "up", check=True)
+    sh("ip", "addr", "add", f"{AP_IP}/24", "dev", IFACE, check=True)
+    HOSTAPD_CONF.write_text(f"""interface={IFACE}
+driver=nl80211
+ssid={SSID}
+hw_mode=g
+channel=6
+ieee80211n=1
+wmm_enabled=1
+auth_algs=1
+wpa=2
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+wpa_passphrase={PASSWORD}
+""")
+    HOSTAPD_CONF.chmod(0o600)
+    log_file = open(RUN_DIR / "hostapd.log", "w")
+    PROCS["hostapd"] = subprocess.Popen([HOSTAPD, str(HOSTAPD_CONF)], stdout=log_file, stderr=subprocess.STDOUT)
+    log_file.close()
+    deadline = time.time() + 15
+    while time.time() < deadline and "AP-ENABLED" not in (RUN_DIR / "hostapd.log").read_text():
+        if PROCS["hostapd"].poll() is not None:
+            break
+        time.sleep(0.5)
+    if PROCS["hostapd"].poll() is not None or "AP-ENABLED" not in (RUN_DIR / "hostapd.log").read_text():
+        raise RuntimeError("hostapd did not start: " + (RUN_DIR / "hostapd.log").read_text()[-300:])
+    PROCS["dnsmasq"] = subprocess.Popen([
+        DNSMASQ, "--keep-in-foreground", "--conf-file=/dev/null", f"--interface={IFACE}",
+        "--bind-interfaces", "--except-interface=lo", "--no-resolv", "--no-hosts",
+        f"--dhcp-range=10.42.0.10,10.42.0.254,1h", f"--dhcp-option=3,{AP_IP}",
+        f"--dhcp-option=6,{AP_IP}", f"--address=/#/{AP_IP}", "--pid-file="],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def stop_hostapd():
+    for name in ("dnsmasq", "hostapd"):
+        p = PROCS.pop(name, None)
+        if p and p.poll() is None:
+            p.send_signal(signal.SIGTERM)
+            try:
+                p.wait(5)
+            except subprocess.TimeoutExpired:
+                p.kill()
+    HOSTAPD_CONF.unlink(missing_ok=True)
+    sh("ip", "addr", "flush", "dev", IFACE)
+    nmcli("device", "set", IFACE, "managed", "yes")
+
+
 def start_hotspot():
     log("Starting hotspot")
     scan()
-    ensure_hotspot_profile()
-    nmcli("connection", "up", HOTSPOT_CON, check=True)
+    if HOSTAPD:
+        try:
+            start_hostapd()
+        except Exception as e:
+            log(f"hostapd failed ({e}); using NetworkManager instead")
+            stop_hostapd()
+    if not PROCS:
+        ensure_hotspot_profile()
+        nmcli("connection", "up", HOTSPOT_CON, check=True)
     write_json(STATE_FILE, {"ssid": SSID, "password": PASSWORD, "ip": AP_IP, "since": time.time()})
     try:
         portal(True)
@@ -160,6 +231,8 @@ def start_hotspot():
 def stop_hotspot():
     log("Stopping hotspot")
     portal(False)
+    if PROCS:
+        stop_hostapd()
     nmcli("connection", "down", HOTSPOT_CON)
     STATE_FILE.unlink(missing_ok=True)
 
@@ -186,7 +259,15 @@ def daemon():
     # Clean up after a previous run (e.g. service restart while the hotspot was up)
     if hotspot_up():
         stop_hotspot()
-    STATE_FILE.unlink(missing_ok=True)
+    if f"{IFACE}:unmanaged" in sh("nmcli", "-t", "-f", "DEVICE,STATE", "device").stdout:
+        # hostapd hotspot left over from a killed run
+        sh("pkill", "-f", f"hostapd {HOSTAPD_CONF}")
+        sh("pkill", "-f", f"dnsmasq --keep-in-foreground --conf-file=/dev/null --interface={IFACE}")
+        portal(False)
+        sh("ip", "addr", "flush", "dev", IFACE)
+        nmcli("device", "set", IFACE, "managed", "yes")
+    for f in (STATE_FILE, RETRY_FILE, HOSTAPD_CONF):
+        f.unlink(missing_ok=True)
     offline_since = None if online() else time.time()
     hotspot_started = time.time()
     log(f"Watching Wi-Fi: hotspot after {FALLBACK_MINUTES:g} min offline")

@@ -89,9 +89,9 @@ also retries its known networks every `WIFI_RETRY_MINUTES` (default 10), so a ro
 gets picked up again on its own.
 
 How it works: `wifi-fallback.service` runs `deploy/bin/wifi-fallback` (installed as
-`/usr/local/sbin/pidisplay-wifi-fallback`). It uses a NetworkManager "shared" connection for the hotspot, a
-dnsmasq rule (`deploy/networkmanager/pidisplay-portal.conf`) that points every DNS name at the Pi, and an
-nftables rule that sends port 80 to the web UI. It writes `/run/pidisplay/hotspot.json`, which the display
+`/usr/local/sbin/pidisplay-wifi-fallback`). It runs the hotspot with hostapd (plain WPA2;
+NetworkManager's own hotspot mode makes iPhones report "incorrect password" on the Pi 3) and dnsmasq, which
+points every DNS name at the Pi, plus an nftables rule that sends port 80 to the web UI. It writes `/run/pidisplay/hotspot.json`, which the display
 loop checks to show the setup screen. New networks are saved by `deploy/bin/pidisplay-wifi` as profiles named
 `wifi-<name>`. Existing profiles are never changed.
 

@@ -102,6 +102,9 @@ sudo install -m 0755 -o root -g root "$DEPLOY/bin/pidisplay-wifi" /usr/local/sbi
 sudo install -m 0755 -o root -g root "$DEPLOY/bin/pidisplay-update" /usr/local/sbin/pidisplay-update
 sudo install -d /etc/NetworkManager/dnsmasq-shared.d
 sudo install -m 0644 "$DEPLOY/networkmanager/pidisplay-portal.conf" /etc/NetworkManager/dnsmasq-shared.d/
+# hostapd is started by the fallback daemon only while the hotspot is up, never on its own
+sudo systemctl disable --now hostapd.service 2>/dev/null || true
+sudo systemctl mask hostapd.service 2>/dev/null || true
 if ! grep -q '^WIFI_SETUP_PASSWORD=.\{8,\}' "$ENV"; then
   # 8 chars without look-alikes (0/o, 1/l/i) so it's easy to read off the panel
   PW="$(python3 -c 'import secrets; print("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8)))')"
